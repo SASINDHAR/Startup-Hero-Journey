@@ -1,0 +1,426 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width,initial-scale=1" />
+<title>Startup Hero Journey — Fun & Motivational</title>
+<style>
+  :root{
+    --bg1:#071025; --bg2:#04263a; --card:#071725;
+    --accent:#ff6b6b; --accent2:#ffd166; --muted:#9fb0c6;
+    --glass: rgba(255,255,255,0.03);
+  }
+  html,body{height:100%;margin:0;font-family:Inter,system-ui,Segoe UI,Roboto,Arial;color:#eaf6ff;background:linear-gradient(180deg,var(--bg1),var(--bg2));-webkit-font-smoothing:antialiased;}
+  .wrap{max-width:980px;margin:18px auto;padding:18px}
+  header{display:flex;gap:14px;align-items:center}
+  .logo{width:64px;height:64px;border-radius:12px;background:linear-gradient(135deg,var(--accent),var(--accent2));display:flex;align-items:center;justify-content:center;font-weight:900;color:#071025;font-size:26px;box-shadow:0 10px 30px rgba(0,0,0,0.5)}
+  h1{margin:0;font-size:20px}
+  p.lead{margin:6px 0 16px;color:var(--muted)}
+  .card{background:linear-gradient(180deg, rgba(255,255,255,0.02), rgba(255,255,255,0.01));border-radius:14px;padding:16px;box-shadow:0 14px 40px rgba(2,8,20,0.6);border:1px solid rgba(255,255,255,0.03)}
+  .scene{display:grid;grid-template-columns:1fr 330px;gap:18px}
+  .story{padding:14px;border-radius:12px;background:rgba(255,255,255,0.015);min-height:320px}
+  .choices{display:flex;flex-direction:column;gap:10px;margin-top:12px}
+  .choice{background:var(--glass);border-radius:10px;padding:12px;cursor:pointer;border:1px solid rgba(255,255,255,0.03);transition:transform .12s,box-shadow .12s}
+  .choice:hover{transform:translateY(-6px);box-shadow:0 12px 30px rgba(0,0,0,0.6)}
+  .side{padding:12px;border-radius:12px;background:rgba(255,255,255,0.01)}
+  .meter{font-weight:800;font-size:18px;margin-top:6px}
+  .badges{display:flex;gap:8px;flex-wrap:wrap;margin-top:12px}
+  .badge{background:linear-gradient(90deg, rgba(255,255,255,0.02), rgba(255,255,255,0.01));padding:8px 10px;border-radius:999px;border:1px solid rgba(255,255,255,0.03);font-weight:700}
+  .controls{display:flex;gap:8px;margin-top:12px;flex-wrap:wrap}
+  .btn{padding:10px 14px;border-radius:10px;background:linear-gradient(90deg,var(--accent),var(--accent2));border:none;color:#071025;font-weight:800;cursor:pointer}
+  .btn.ghost{background:transparent;border:1px solid rgba(255,255,255,0.06);color:var(--muted)}
+  footer{margin-top:14px;color:var(--muted);font-size:13px}
+  .resultCard{margin-top:12px;padding:12px;border-radius:12px;background:linear-gradient(180deg, rgba(255,255,255,0.02), rgba(255,255,255,0.01));}
+  .confetti{position:fixed;inset:0;pointer-events:none;z-index:60}
+  @media (max-width:880px){ .scene{grid-template-columns:1fr} }
+</style>
+</head>
+<body>
+  <div class="wrap">
+    <header>
+      <div class="logo">🚀</div>
+      <div>
+        <h1>Startup Hero Journey</h1>
+        <p class="lead">A short interactive motivational adventure — choose your path, unlock badges, and become the startup hero.</p>
+      </div>
+    </header>
+
+    <div class="card" id="game">
+      <div class="scene">
+        <div class="story" id="story">
+          <!-- Story text injected here -->
+        </div>
+
+        <div class="side">
+          <div><strong>Hero Meter</strong><div class="meter" id="meterLabel">Curious</div></div>
+
+          <div class="badges" id="badges"></div>
+
+          <div class="resultCard" id="resultCard" style="display:none">
+            <h3 id="resultTitle">Your Journey</h3>
+            <p id="resultSummary"></p>
+            <div style="display:flex;gap:8px;margin-top:8px">
+              <button class="btn" id="restartBtn">Play Again</button>
+              <button class="btn ghost" id="saveBtn">Save Progress</button>
+            </div>
+          </div>
+
+          <div style="margin-top:12px" id="progressBox">
+            <div style="color:var(--muted);font-size:13px">Step <span id="stepNum">1</span> / <span id="stepTot">6</span></div>
+            <div style="height:10px;background:rgba(255,255,255,0.03);border-radius:999px;margin-top:8px;overflow:hidden">
+              <div id="bar" style="height:100%;width:0%;background:linear-gradient(90deg,var(--accent),var(--accent2));transition:width .4s"></div>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <footer>
+        Tip: choose honestly. The game saves progress in your browser so you can continue later.
+      </footer>
+    </div>
+  </div>
+
+  <canvas class="confetti" id="confetti"></canvas>
+  <audio id="ding" src="data:audio/wav;base64,UklGRhQAAABXQVZFZm10IBAAAAABAAEAQB8AAEAfAAABAAgAZGF0YQAAAAA="></audio>
+
+<script>
+/* ---------- Story data: scenes with choices ---------- */
+/*
+ Structure:
+ scenes = [
+   { id:'start', text:'...', choices:[ {text:'...', effects:{courage:+1, empathy:0,...}, goto:'scene2', badge:'Courage Badge' }, ... ] },
+   ...
+ ]
+*/
+const scenes = [
+  { id:'start',
+    text: `<h2>Day 0 — The Idea Spark</h2>
+           <p>You wake up with an idea that won't leave your head. It feels bold. Your heart races. This could be the start.</p>`,
+    choices: [
+      { text: 'Write a messy draft and show it to one friend', effects:{courage:1, empathy:1}, goto:'team' },
+      { text: 'Make a detailed plan alone', effects:{discipline:1, courage:0}, goto:'prototype' },
+      { text: 'Ignore it — wait for a perfect time', effects:{fear:1}, goto:'doubt' }
+    ]
+  },
+  { id:'team',
+    text: `<h2>First Team Talk</h2>
+           <p>Your friend loves it but warns about time. You need people.</p>`,
+    choices: [
+      { text: 'Invite two people and bootstrap', effects:{empathy:1, courage:1}, goto:'prototype', badge:'Team Builder' },
+      { text: 'Try hiring freelancers', effects:{discipline:1}, goto:'fund' },
+      { text: 'Do it solo to keep control', effects:{independence:1, fear:1}, goto:'lonely' }
+    ]
+  },
+  { id:'prototype',
+    text: `<h2>Build a Prototype</h2>
+           <p>You create a quick prototype. It works — kind of! Users react.</p>`,
+    choices: [
+      { text: 'Release it to 5 users and listen closely', effects:{empathy:2, courage:1}, goto:'feedback', badge:'Listener' },
+      { text: 'Polish for months until it\'s perfect', effects:{discipline:2}, goto:'delay' },
+      { text: 'Ship now; iterate later', effects:{courage:2}, goto:'feedback', badge:'Ship It' }
+    ]
+  },
+  { id:'feedback',
+    text: `<h2>User Feedback</h2>
+           <p>Feedback comes in: some love it, some hate it. Pressure rises.</p>`,
+    choices: [
+      { text: 'Celebrate the good; fix the bad', effects:{empathy:1, discipline:1}, goto:'fund' },
+      { text: 'Ignore negative feedback; stick to vision', effects:{courage:1, stubborn:1}, goto:'fund' },
+      { text: 'Pivot completely based on one comment', effects:{fear:1, flexibility:1}, goto:'pivot' }
+    ]
+  },
+  { id:'fund',
+    text: `<h2>Funding Talks</h2>
+           <p>An investor is curious but asks tough questions.</p>`,
+    choices: [
+      { text: 'Tell an honest story; ask for mentorship, not just money', effects:{empathy:2, courage:1}, goto:'growth', badge:'Humility' },
+      { text: 'Promise the moon to secure cash', effects:{stubborn:1, courage:1}, goto:'growth' },
+      { text: 'Decline money to keep independence', effects:{independence:2}, goto:'growth' }
+    ]
+  },
+  { id:'growth',
+    text: `<h2>Growth</h2>
+           <p>Your product finds traction. Teams grow. You must decide how to lead.</p>`,
+    choices: [
+      { text: 'Create a culture of learning & care', effects:{empathy:2, discipline:1}, goto:'ending_good', badge:'Leader' },
+      { text: 'Push hard for growth; expect sacrifices', effects:{discipline:2, stubborn:1}, goto:'ending_ok' },
+      { text: 'Let teams self-organize completely', effects:{independence:2, flexibility:1}, goto:'ending_alt' }
+    ]
+  },
+  { id:'pivot',
+    text: `<h2>Pivot</h2>
+           <p>You pivot. The team is anxious but curious.</p>`,
+    choices: [
+      { text: 'Lead the pivot with clear goals', effects:{discipline:1, courage:1}, goto:'growth' },
+      { text: 'Let the team prototype several directions', effects:{empathy:1, flexibility:2}, goto:'growth' },
+      { text: 'Revert and stick to original plan', effects:{stubborn:2}, goto:'ending_ok' }
+    ]
+  },
+  { id:'delay',
+    text: `<h2>Delay</h2>
+           <p>While polishing, rivals ship similar features. You feel the pressure to catch up.</p>`,
+    choices: [
+      { text: 'Speed up and ship an MVP', effects:{courage:1, discipline:1}, goto:'feedback' },
+      { text: 'Keep polishing — wait for perfect', effects:{fear:2}, goto:'ending_bad' }
+    ]
+  },
+  { id:'doubt',
+    text: `<h2>Doubt</h2>
+           <p>Time passes. The idea fades unless you act.</p>`,
+    choices: [
+      { text: 'Try again — small step today', effects:{courage:1, discipline:1}, goto:'team' },
+      { text: 'Move on — save idea for later', effects:{independence:1}, goto:'ending_alt' }
+    ]
+  },
+  { id:'lonely',
+    text: `<h2>Lonely Road</h2>
+           <p>Working alone is efficient at times, but you miss diverse ideas.</p>`,
+    choices: [
+      { text: 'Reach out and build a small team', effects:{empathy:1, courage:1}, goto:'team' },
+      { text: 'Keep solo; finish the product', effects:{discipline:2}, goto:'feedback' }
+    ]
+  },
+
+  // Endings
+  { id:'ending_good',
+    text: `<h2>🦄 The Nurturing Unicorn</h2>
+           <p>You built a company that balances growth with people. You inspire and lead with care.</p>`,
+    choices: [
+      { text: 'See results & badges', effects:{}, goto:'done', badge:'Unicorn Spirit' }
+    ]
+  },
+  { id:'ending_ok',
+    text: `<h2>🚀 The Rocket Leader</h2>
+           <p>You achieved rapid growth. The journey was intense — you learned fast and led decisively.</p>`,
+    choices: [
+      { text: 'View outcome', effects:{}, goto:'done', badge:'Rocket Fuel' }
+    ]
+  },
+  { id:'ending_alt',
+    text: `<h2>🌿 The Independent Innovator</h2>
+           <p>You chose autonomy and creativity. You may not be a unicorn, but you shaped something uniquely yours.</p>`,
+    choices: [
+      { text: 'View outcome', effects:{}, goto:'done', badge:'Indie Creator' }
+    ]
+  },
+  { id:'ending_bad',
+    text: `<h2>📉 The Pause</h2>
+           <p>The product never found its moment — but this is not failure. You learned; the next idea will be stronger.</p>`,
+    choices: [
+      { text: 'Try again', effects:{}, goto:'start', badge:'Resilient' }
+    ]
+  },
+  { id:'done',
+    text: `<h2>Journey Complete</h2><p>Great job completing your Startup Hero Journey! See your badges and reflect on your style.</p>`,
+    choices: [
+      { text: 'Restart Adventure', effects:{}, goto:'start' }
+    ]
+  }
+];
+
+/* ---------- Game state ---------- */
+let state = {
+  sceneId: 'start',
+  step: 0,
+  stepTotal: 6, // visual steps (we'll count scenes until an ending)
+  stats: { courage:0, empathy:0, discipline:0, independence:0, flexibility:0, stubborn:0, fear:0 },
+  badges: []
+};
+
+/* ---------- Helpers ---------- */
+const storyEl = document.getElementById('story');
+const badgesEl = document.getElementById('badges');
+const meterLabel = document.getElementById('meterLabel');
+const barEl = document.getElementById('bar');
+const stepNum = document.getElementById('stepNum');
+const stepTot = document.getElementById('stepTot');
+const resultCard = document.getElementById('resultCard');
+const resultTitle = document.getElementById('resultTitle');
+const resultSummary = document.getElementById('resultSummary');
+const confetti = document.getElementById('confetti');
+const ding = document.getElementById('ding');
+
+function findScene(id){ return scenes.find(s=>s.id===id); }
+function playDing(){ try{ ding.currentTime=0; ding.play(); }catch(e){} }
+function saveProgress(){ localStorage.setItem('startup_hero_state', JSON.stringify(state)); alert('Progress saved locally.'); }
+function loadProgress(){
+  const raw = localStorage.getItem('startup_hero_state');
+  if(!raw) return false;
+  try{ state = JSON.parse(raw); return true; }catch(e){ return false; }
+}
+function clearProgress(){ localStorage.removeItem('startup_hero_state'); }
+
+/* ---------- Render ---------- */
+function renderScene(){
+  const scene = findScene(state.sceneId);
+  if(!scene){ console.error('Scene not found', state.sceneId); return; }
+  // story text
+  storyEl.innerHTML = scene.text;
+  // choices
+  const container = document.createElement('div');
+  container.className = 'choices';
+  scene.choices.forEach((c, idx)=>{
+    const btn = document.createElement('div');
+    btn.className = 'choice';
+    btn.innerHTML = `<strong>${idx+1}.</strong> ${c.text}`;
+    btn.onclick = ()=> choose(scene, c);
+    container.appendChild(btn);
+  });
+  storyEl.appendChild(container);
+  // update side UI
+  stepNum.textContent = Math.min(state.step+1, state.stepTotal);
+  stepTot.textContent = state.stepTotal;
+  const percent = Math.round(((state.step)/(state.stepTotal))*100);
+  barEl.style.width = percent + '%';
+  renderBadges();
+  updateMeter();
+  // hide result area until finish
+  resultCard.style.display = 'none';
+}
+
+/* ---------- Choose ---------- */
+function choose(scene, choice){
+  playDing();
+  // apply effects
+  if(choice.effects){
+    for(const k in choice.effects){
+      if(state.stats[k] === undefined) state.stats[k] = 0;
+      state.stats[k] += choice.effects[k];
+    }
+  }
+  // badge
+  if(choice.badge && !state.badges.includes(choice.badge)){
+    state.badges.push(choice.badge);
+  }
+  // increment step (but not beyond)
+  state.step = Math.min(state.step + 1, state.stepTotal);
+  // go to next scene
+  // small delay for UX
+  setTimeout(()=>{
+    state.sceneId = choice.goto;
+    renderScene();
+    // if choice.goto is an ending, call finish when appropriate
+    if(choice.goto.startsWith('ending') || choice.goto==='done') {
+      // small timeout then finish
+      setTimeout(()=> finishJourney(), 700);
+    }
+  }, 260);
+}
+
+/* ---------- Badges & Meter ---------- */
+function renderBadges(){
+  badgesEl.innerHTML = '';
+  if(state.badges.length===0){
+    badgesEl.innerHTML = `<div class="badge">Starter</div>`;
+    return;
+  }
+  state.badges.forEach(b=>{
+    const d = document.createElement('div'); d.className='badge'; d.textContent = b; badgesEl.appendChild(d);
+  });
+}
+
+function updateMeter(){
+  // simple top stat -> label
+  const s = state.stats;
+  const ranking = Object.keys(s).sort((a,b)=> (s[b]||0) - (s[a]||0));
+  let top = ranking[0] || null;
+  let label = 'Curious';
+  if(top==='courage') label = 'Bold';
+  if(top==='empathy') label = 'Supportive';
+  if(top==='discipline') label = 'Steady';
+  if(top==='independence') label = 'Independent';
+  if(top==='flexibility') label = 'Adaptable';
+  meterLabel.textContent = label;
+}
+
+/* ---------- Finish & Results ---------- */
+function finishJourney(){
+  // compute final type
+  const s = state.stats;
+  // determine top trait
+  const keys = Object.keys(s);
+  let topKey = null;
+  let topVal = -1;
+  keys.forEach(k=>{ if(s[k] > topVal){ topVal = s[k]; topKey = k; }});
+  let title='🧭 Balanced Founder', summary='You mixed many strengths through your choices.';
+  if(topKey==='courage') { title = '🔥 The Brave Founder'; summary = 'You take leaps. You inspire action and move quickly — keep balancing with listening.'; }
+  if(topKey==='empathy') { title = '🤝 The People Builder'; summary = 'You build trust and culture. That retains talent and fuels long-term success.'; }
+  if(topKey==='discipline') { title = '⚙️ The Engine'; summary = 'You deliver steadily and reliably — execution is your superpower.'; }
+  if(topKey==='independence') { title = '🌿 The Indie Innovator'; summary = 'You design unique work with freedom — consider when to bring others in.'; }
+  if(topKey==='flexibility') { title = '🔄 The Pivot Artist'; summary = 'You adapt quickly. Use that to learn faster than competitors.'; }
+  if(topKey==='stubborn') { title = '🛡️ The Single-Minded'; summary = 'Focus helps, but stay open to signals from users.'; }
+  if(topKey==='fear' && topVal>0) { title = '⏸️ The Cautious Thinker'; summary = 'You prefer security; small experiments build confidence.'; }
+
+  // add final badges based on combinations
+  if(state.badges.indexOf('Team Builder')!==-1 && state.badges.indexOf('Leader')!==-1) {
+    if(!state.badges.includes('Visionary Leader')) state.badges.push('Visionary Leader');
+  }
+
+  // show result card
+  resultCard.style.display = 'block';
+  resultTitle.textContent = title;
+  resultSummary.textContent = summary + ' You unlocked ' + (state.badges.length? state.badges.join(', '):'no badges yet') + '.';
+  renderBadges(); // keep badges visible
+  // confetti for motivational endings
+  if(title.includes('Brave')||title.includes('Visionary')||title.includes('Leader')||title.includes('Rocket')||title.includes('Unicorn')) {
+    fireConfetti();
+  }
+  // show a save option
+  // also offer to clear progress if user restarts
+}
+
+/* ---------- Confetti ---------- */
+function fireConfetti(){
+  const canvas = confetti;
+  const ctx = canvas.getContext('2d');
+  canvas.width = innerWidth; canvas.height = innerHeight;
+  const pieces = [];
+  for(let i=0;i<140;i++){
+    pieces.push({x:Math.random()*canvas.width, y:Math.random()*-canvas.height, vx:(Math.random()-0.5)*4, vy:Math.random()*3+2, s:Math.random()*6+4, c:['#ffd166','#ff6b6b','#06b6d4','#7c3aed'][Math.floor(Math.random()*4)]});
+  }
+  let t=0;
+  function frame(){
+    ctx.clearRect(0,0,canvas.width,canvas.height);
+    for(const p of pieces){
+      p.x += p.vx; p.y += p.vy; p.vy += 0.05;
+      ctx.fillStyle = p.c; ctx.fillRect(p.x, p.y, p.s, p.s*1.6);
+      if(p.y > canvas.height){ p.y = -20; p.x = Math.random()*canvas.width; p.vy = Math.random()*3+1; }
+    }
+    t++; if(t<400) requestAnimationFrame(frame); else ctx.clearRect(0,0,canvas.width,canvas.height);
+  }
+  frame();
+}
+
+/* ---------- UI Buttons ---------- */
+document.getElementById('restartBtn').onclick = ()=>{
+  state = { sceneId:'start', step:0, stepTotal:6, stats:{ courage:0, empathy:0, discipline:0, independence:0, flexibility:0, stubborn:0, fear:0 }, badges:[] };
+  clearProgress();
+  renderScene();
+};
+document.getElementById('saveBtn').onclick = ()=> saveProgress();
+
+/* ---------- Init: check saved state ---------- */
+(function init(){
+  const loaded = loadProgress();
+  if(loaded){
+    if(confirm('Found saved progress. Resume?')) {
+      renderScene();
+      return;
+    } else {
+      clearProgress();
+      state = { sceneId:'start', step:0, stepTotal:6, stats:{ courage:0, empathy:0, discipline:0, independence:0, flexibility:0, stubborn:0, fear:0 }, badges:[] };
+    }
+  }
+  renderScene();
+})();
+
+/* ---------- keyboard shortcuts ---------- */
+document.addEventListener('keydown', (e)=>{ if(e.key === 'n' || e.key==='ArrowRight') {
+  // simulate next if only one choice left or confirm skip
+  const scene = findScene(state.sceneId);
+  if(scene.choices.length===1) choose(scene, scene.choices[0]);
+} });
+
+</script>
+</body>
+</html>
